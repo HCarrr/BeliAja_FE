@@ -5,7 +5,7 @@ import RingkasanStok from './components/RingkasanStok.jsx';
 import FormTambahProduk from './components/FormTambahProduk.jsx';
 import DaftarProduk from './components/DaftarProduk.jsx';
 
-const API_URL = 'https://dummyjson.com/products?';
+const API_URL = 'http://localhost:3000/products';
 
 function App() {
   const [produk, setProduk] = useState([]);
@@ -19,13 +19,13 @@ function App() {
       throw new Error(`Gagal mengambil data dari server (HTTP ${response.status})`);
     }
     const data = await response.json();
-    return data.products.map((item) => ({
+    return data.map((item) => ({
       id: item.id,
-      nama: item.title,
-      harga: Math.round(item.price * 15000),
-      kategori: item.category,
-      stok: item.stock,
-      thumbnail: item.thumbnail,
+      nama: item.nama,
+      harga: item.harga,
+      kategori: item.kategori,
+      stok: item.stok,
+      thumbnail: item.thumbnail || '',
     }));
   };
 
@@ -41,7 +41,7 @@ function App() {
       })
       .catch((err) => {
         if (aktif) {
-          setError(err.message || 'Terjadi kesalahan jaringan saat memuat produk.');
+          setError(err.message || 'Terjadi kesalahan jaringan saat memuat produk dari backend.');
         }
       })
       .finally(() => {
@@ -73,38 +73,37 @@ function App() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch('https://dummyjson.com/products/add', {
+      const response = await fetch(API_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          title: produkBaru.nama,
-          price: Math.round(produkBaru.harga / 15000),
-          category: produkBaru.kategori,
-          stock: produkBaru.stok,
+          nama: produkBaru.nama,
+          harga: produkBaru.harga,
+          kategori: produkBaru.kategori,
+          stok: produkBaru.stok,
         }),
       });
 
-      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(`Gagal menyimpan produk ke database (HTTP ${response.status})`);
+      }
 
-      const itemBaru = {
-        id: data.id || Date.now(),
-        nama: data.title || produkBaru.nama,
-        harga: produkBaru.harga,
-        kategori: data.category || produkBaru.kategori,
-        stok: Number(data.stock) || produkBaru.stok,
-        thumbnail: '',
-      };
-
-      setProduk((prevProduk) => [itemBaru, ...prevProduk]);
-    } catch {
-      const itemBaru = {
-        id: Date.now(),
-        ...produkBaru,
-        thumbnail: '',
-      };
-      setProduk((prevProduk) => [itemBaru, ...prevProduk]);
+      const itemBaru = await response.json();
+      setProduk((prevProduk) => [
+        {
+          id: itemBaru.id,
+          nama: itemBaru.nama,
+          harga: itemBaru.harga,
+          kategori: itemBaru.kategori,
+          stok: itemBaru.stok,
+          thumbnail: itemBaru.thumbnail || '',
+        },
+        ...prevProduk,
+      ]);
+    } catch (err) {
+      alert(err.message || 'Gagal menambahkan produk ke backend.');
     } finally {
       setIsSubmitting(false);
     }
@@ -158,7 +157,7 @@ function App() {
                     <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
                   </svg>
-                  <span>Sedang mengambil data produk dari API...</span>
+                  <span>Sedang mengambil data produk dari backend PostgreSQL...</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -200,7 +199,7 @@ function App() {
 
             {!loading && !error && produk.length === 0 && (
               <div className="bg-amber-50 text-amber-700 p-6 rounded-lg text-center font-medium border border-amber-200">
-                Belum ada data produk yang tersedia.
+                Belum ada data produk yang tersedia di database.
               </div>
             )}
 
