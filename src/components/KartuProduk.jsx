@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 export default function KartuProduk({ produk }) {
-  const { nama, harga, kategori, stok, thumbnail } = produk;
+  const { nama, harga, kategori, stok, deskripsi, thumbnail } = produk;
   const isTersedia = stok > 0;
   const [imgError, setImgError] = useState(false);
 
@@ -49,6 +49,12 @@ export default function KartuProduk({ produk }) {
             {kategori}
           </span>
         </div>
+
+        {deskripsi && (
+          <p className="text-xs text-slate-500 line-clamp-2 mb-1">
+            {deskripsi}
+          </p>
+        )}
       </div>
 
       <div>

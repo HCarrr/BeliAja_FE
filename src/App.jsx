@@ -2,46 +2,105 @@ import { useState, useEffect } from 'react';
 import HeaderToko from './components/HeaderToko.jsx';
 import Hero from './components/Hero.jsx';
 import RingkasanStok from './components/RingkasanStok.jsx';
+import LoginPage from './components/LoginPage.jsx';
+import GuestStorePage from './components/GuestStorePage.jsx';
 import FormTambahProduk from './components/FormTambahProduk.jsx';
 import DaftarProduk from './components/DaftarProduk.jsx';
+import { createProduct, fetchCurrentUser, fetchProducts } from './api.js';
 
-const API_URL = 'http://localhost:3000/products';
+const TOKEN_STORAGE_KEY = 'beliaja_jwt_token';
+
+function mapProductItem(item) {
+  return {
+    id: item.id,
+    nama: item.nama,
+    harga: item.harga,
+    kategori: item.kategori,
+    stok: item.stok,
+    deskripsi: item.deskripsi || '',
+    thumbnail: item.thumbnail || '',
+  };
+}
 
 function App() {
   const [produk, setProduk] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const fetchProdukData = async () => {
-    const response = await fetch(API_URL);
-    if (!response.ok) {
-      throw new Error(`Gagal mengambil data dari server (HTTP ${response.status})`);
-    }
-    const data = await response.json();
-    return data.map((item) => ({
-      id: item.id,
-      nama: item.nama,
-      harga: item.harga,
-      kategori: item.kategori,
-      stok: item.stok,
-      thumbnail: item.thumbnail || '',
-    }));
-  };
+  const [authToken, setAuthToken] = useState(
+    () => localStorage.getItem(TOKEN_STORAGE_KEY) || null,
+  );
+  const [authUser, setAuthUser] = useState(null);
+  const [isGuest, setIsGuest] = useState(false);
+  const [checkingAuth, setCheckingAuth] = useState(
+    () => Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)),
+  );
 
   useEffect(() => {
-    let aktif = true;
+    if (!authToken) {
+      setAuthUser(null);
+      setCheckingAuth(false);
+      return;
+    }
 
-    fetchProdukData()
+    if (authUser) {
+      setCheckingAuth(false);
+      return;
+    }
+
+    let aktif = true;
+    setCheckingAuth(true);
+
+    fetchCurrentUser(authToken)
+      .then((user) => {
+        if (aktif) {
+          setAuthUser(user);
+        }
+      })
+      .catch(() => {
+        if (aktif) {
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
+          setAuthToken(null);
+          setAuthUser(null);
+        }
+      })
+      .finally(() => {
+        if (aktif) {
+          setCheckingAuth(false);
+        }
+      });
+
+    return () => {
+      aktif = false;
+    };
+  }, [authToken, authUser]);
+
+  useEffect(() => {
+    if (!authUser) {
+      setProduk([]);
+      setError(null);
+      setLoading(false);
+      return;
+    }
+
+    let aktif = true;
+    setLoading(true);
+    setError(null);
+
+    fetchProducts()
       .then((hasil) => {
         if (aktif) {
-          setProduk(hasil);
+          setProduk(hasil.map(mapProductItem));
           setError(null);
         }
       })
       .catch((err) => {
         if (aktif) {
-          setError(err.message || 'Terjadi kesalahan jaringan saat memuat produk dari backend.');
+          setError(
+            err.message ||
+              'Terjadi kesalahan jaringan saat memuat produk dari backend.',
+          );
         }
       })
       .finally(() => {
@@ -53,15 +112,32 @@ function App() {
     return () => {
       aktif = false;
     };
-  }, []);
+  }, [authUser]);
+
+  const handleAuthSuccess = (token, user) => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    setAuthToken(token);
+    setAuthUser(user);
+    setIsGuest(false);
+    setCheckingAuth(false);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
+    setAuthToken(null);
+    setAuthUser(null);
+    setIsGuest(false);
+    setProduk([]);
+    setError(null);
+  };
 
   const muatUlangData = async () => {
     setLoading(true);
     setError(null);
 
     try {
-      const hasil = await fetchProdukData();
-      setProduk(hasil);
+      const hasil = await fetchProducts();
+      setProduk(hasil.map(mapProductItem));
     } catch (err) {
       setError(err.message || 'Terjadi kesalahan jaringan saat memuat produk.');
     } finally {
@@ -73,48 +149,55 @@ function App() {
     setIsSubmitting(true);
 
     try {
-      const response = await fetch(API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          nama: produkBaru.nama,
-          harga: produkBaru.harga,
-          kategori: produkBaru.kategori,
-          stok: produkBaru.stok,
-        }),
+      const itemBaru = await createProduct({
+        nama: produkBaru.nama,
+        harga: produkBaru.harga,
+        kategori: produkBaru.kategori,
+        stok: produkBaru.stok,
+        ...(produkBaru.deskripsi ? { deskripsi: produkBaru.deskripsi } : {}),
       });
 
-      if (!response.ok) {
-        throw new Error(`Gagal menyimpan produk ke database (HTTP ${response.status})`);
-      }
-
-      const itemBaru = await response.json();
-      setProduk((prevProduk) => [
-        {
-          id: itemBaru.id,
-          nama: itemBaru.nama,
-          harga: itemBaru.harga,
-          kategori: itemBaru.kategori,
-          stok: itemBaru.stok,
-          thumbnail: itemBaru.thumbnail || '',
-        },
-        ...prevProduk,
-      ]);
+      setProduk((prevProduk) => [mapProductItem(itemBaru), ...prevProduk]);
+      return true;
     } catch (err) {
       alert(err.message || 'Gagal menambahkan produk ke backend.');
+      return false;
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  if (checkingAuth) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex flex-col items-center justify-center gap-3 text-slate-200">
+        <svg className="animate-spin h-8 w-8 text-blue-500" fill="none" viewBox="0 0 24 24">
+          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+        </svg>
+        <p className="text-sm font-medium">Memverifikasi sesi login...</p>
+      </div>
+    );
+  }
+
+  if (!authUser) {
+    if (isGuest) {
+      return <GuestStorePage onSwitchToLogin={() => setIsGuest(false)} />;
+    }
+
+    return (
+      <LoginPage
+        onAuthSuccess={handleAuthSuccess}
+        onEnterGuest={() => setIsGuest(true)}
+      />
+    );
+  }
 
   const totalJenisProduk = produk.length;
   const totalBarang = produk.reduce((total, item) => total + (item.stok || 0), 0);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
-      <HeaderToko namaToko="beli-aja" />
+      <HeaderToko namaToko="beli-aja" user={authUser} onLogout={handleLogout} />
 
       <div className="max-w-5xl w-full mx-auto px-4 py-8 flex-1">
         <main>
@@ -131,6 +214,7 @@ function App() {
             <FormTambahProduk
               onTambah={tambahProduk}
               isSubmitting={isSubmitting}
+              authToken={authToken}
             />
           </section>
 
