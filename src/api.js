@@ -1,4 +1,14 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const RAW_API_BASE_URL =
+  import.meta.env.VITE_API_URL?.trim() ||
+  (import.meta.env.DEV ? 'http://localhost:3000' : '');
+
+const API_BASE_URL = RAW_API_BASE_URL.replace(/\/+$/, '');
+
+if (!API_BASE_URL && import.meta.env.PROD) {
+  console.error(
+    'VITE_API_URL belum diatur di environment production. Set VITE_API_URL ke URL backend publik Anda.',
+  );
+}
 
 async function parseErrorMessage(response, defaultMessage) {
   try {
