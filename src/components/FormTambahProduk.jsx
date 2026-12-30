@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { suggestProductWithAi } from '../api.js';
+import { validateProductForm } from '../utils/productUtils.js';
 
 const KATEGORI_LIST = [
   'Elektronik',
@@ -80,26 +81,20 @@ export default function FormTambahProduk({
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!nama.trim() || harga === '' || !kategori.trim() || stok === '') {
-      alert('Harap isi Nama Produk, Kategori, Harga, dan Jumlah Stok terlebih dahulu!');
-      return;
-    }
-
-    const parsedHarga = parseInt(harga, 10);
-    const parsedStok = parseInt(stok, 10);
-
-    if (isNaN(parsedHarga) || isNaN(parsedStok) || parsedHarga < 0 || parsedStok < 0) {
-      alert('Harga dan stok harus berupa angka valid minimal 0!');
-      return;
-    }
-
-    const berhasil = await onTambah({
-      nama: nama.trim(),
-      harga: parsedHarga,
-      kategori: kategori.trim(),
-      stok: parsedStok,
-      deskripsi: deskripsi.trim() || undefined,
+    const validation = validateProductForm({
+      nama,
+      harga,
+      kategori,
+      stok,
+      deskripsi,
     });
+
+    if (!validation.valid) {
+      alert(validation.error);
+      return;
+    }
+
+    const berhasil = await onTambah(validation.data);
 
     if (berhasil !== false) {
       setNama('');
@@ -130,7 +125,7 @@ export default function FormTambahProduk({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-slate-100">
         <div>
           <h2 className="text-lg font-bold text-slate-800">Tambah Produk Baru (POST API)</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-600 mt-0.5">
             {mode === 'biasa'
               ? 'Isi seluruh detail produk secara manual seperti biasa.'
               : 'Ketik nama produk lalu gunakan Groq AI untuk membuat draf kategori, estimasi harga, dan deskripsi.'}
@@ -181,10 +176,11 @@ export default function FormTambahProduk({
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Nama Produk <span className="text-red-500">*</span>
+              <label htmlFor="prod-nama" className="block text-sm font-medium text-slate-700 mb-1">
+                Nama Produk <span className="text-red-600">*</span>
               </label>
               <input
+                id="prod-nama"
                 type="text"
                 placeholder="Contoh: Monitor Gaming 27 Inch"
                 value={nama}
@@ -194,10 +190,11 @@ export default function FormTambahProduk({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Kategori <span className="text-red-500">*</span>
+              <label htmlFor="prod-kategori" className="block text-sm font-medium text-slate-700 mb-1">
+                Kategori <span className="text-red-600">*</span>
               </label>
               <input
+                id="prod-kategori"
                 type="text"
                 list="beliaja-kategori-options"
                 placeholder="Contoh: Elektronik / Furnitur"
@@ -208,10 +205,11 @@ export default function FormTambahProduk({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Harga (Rp) <span className="text-red-500">*</span>
+              <label htmlFor="prod-harga" className="block text-sm font-medium text-slate-700 mb-1">
+                Harga (Rp) <span className="text-red-600">*</span>
               </label>
               <input
+                id="prod-harga"
                 type="number"
                 min="0"
                 placeholder="Contoh: 3500000"
@@ -222,10 +220,11 @@ export default function FormTambahProduk({
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Jumlah Stok <span className="text-red-500">*</span>
+              <label htmlFor="prod-stok" className="block text-sm font-medium text-slate-700 mb-1">
+                Jumlah Stok <span className="text-red-600">*</span>
               </label>
               <input
+                id="prod-stok"
                 type="number"
                 min="0"
                 placeholder="Contoh: 10"
@@ -236,10 +235,11 @@ export default function FormTambahProduk({
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-700 mb-1">
-                Deskripsi Produk <span className="text-xs text-slate-400">(Opsional)</span>
+              <label htmlFor="prod-deskripsi" className="block text-sm font-medium text-slate-700 mb-1">
+                Deskripsi Produk <span className="text-xs text-slate-600">(Opsional)</span>
               </label>
               <textarea
+                id="prod-deskripsi"
                 rows={2}
                 placeholder="Deskripsi singkat produk..."
                 value={deskripsi}

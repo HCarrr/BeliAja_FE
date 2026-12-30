@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { buyProduct } from '../api.js';
+import { calculateOrderSummary } from '../utils/productUtils.js';
 
 export default function DetailProdukPage({
   produk,
@@ -14,10 +15,10 @@ export default function DetailProdukPage({
   const [buyError, setBuyError] = useState('');
   const [receipt, setReceipt] = useState(null);
 
-  const isTersedia = produk.stok > 0;
-  const maxQty = Math.max(1, produk.stok);
-  const safeQty = Math.min(Math.max(1, jumlah), maxQty);
-  const totalHarga = produk.harga * safeQty;
+  const { isAvailable: isTersedia, maxQty, safeQty, totalHarga } = useMemo(
+    () => calculateOrderSummary(produk.harga, jumlah, produk.stok),
+    [produk.harga, jumlah, produk.stok],
+  );
   const showPlaceholder = !produk.thumbnail || imgError;
 
   const ubahJumlah = (delta) => {
@@ -93,6 +94,9 @@ export default function DetailProdukPage({
               <img
                 src={produk.thumbnail}
                 alt={produk.nama}
+                decoding="async"
+                width={600}
+                height={380}
                 onError={() => setImgError(true)}
                 className="w-full max-h-[380px] object-contain rounded-xl"
               />

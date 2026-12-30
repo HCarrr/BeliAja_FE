@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { memo, useState } from 'react';
 
-export default function KartuProduk({ produk }) {
+function KartuProduk({ produk }) {
   const { nama, harga, kategori, stok, deskripsi, thumbnail } = produk;
   const isTersedia = stok > 0;
   const [imgError, setImgError] = useState(false);
@@ -35,6 +35,10 @@ export default function KartuProduk({ produk }) {
             <img
               src={thumbnail}
               alt={nama}
+              loading="lazy"
+              decoding="async"
+              width={400}
+              height={176}
               className="w-full h-full object-cover hover:scale-105 transition-transform duration-300"
               onError={() => setImgError(true)}
             />
@@ -71,3 +75,5 @@ export default function KartuProduk({ produk }) {
     </div>
   );
 }
+
+export default memo(KartuProduk);

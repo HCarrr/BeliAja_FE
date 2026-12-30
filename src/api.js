@@ -10,6 +10,7 @@ async function parseErrorMessage(response, defaultMessage) {
       return body.message;
     }
   } catch {
+    return `${defaultMessage} (HTTP ${response.status})`;
   }
   return `${defaultMessage} (HTTP ${response.status})`;
 }

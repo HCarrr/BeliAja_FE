@@ -1,6 +1,10 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback, memo, lazy, Suspense } from 'react';
 import { fetchProducts } from '../api.js';
-import DetailProdukPage from './DetailProdukPage.jsx';
+import { filterProducts } from '../utils/productUtils.js';
+import { useDebounce } from '../hooks/useDebounce.js';
+
+const DetailProdukPage = lazy(() => import('./DetailProdukPage.jsx'));
+const PAGE_SIZE = 6;
 
 function mapProductItem(item) {
   return {
@@ -14,7 +18,10 @@ function mapProductItem(item) {
   };
 }
 
-function GuestProductCard({ produk, onLihatDetail }) {
+const GuestProductCard = memo(function GuestProductCard({
+  produk,
+  onLihatDetail,
+}) {
   const [imgError, setImgError] = useState(false);
   const isTersedia = produk.stok > 0;
   const showPlaceholder = !produk.thumbnail || imgError;
@@ -50,6 +57,10 @@ function GuestProductCard({ produk, onLihatDetail }) {
             <img
               src={produk.thumbnail}
               alt={produk.nama}
+              loading="lazy"
+              decoding="async"
+              width={400}
+              height={176}
               onError={() => setImgError(true)}
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
             />
@@ -103,7 +114,7 @@ function GuestProductCard({ produk, onLihatDetail }) {
       </div>
     </div>
   );
-}
+});
 
 export default function GuestStorePage({ onSwitchToLogin }) {
   const [produk, setProduk] = useState([]);
@@ -112,8 +123,11 @@ export default function GuestStorePage({ onSwitchToLogin }) {
   const [selectedProductId, setSelectedProductId] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Semua');
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  const muatProduk = async () => {
+  const debouncedSearchQuery = useDebounce(searchQuery, 300);
+
+  const muatProduk = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -124,10 +138,32 @@ export default function GuestStorePage({ onSwitchToLogin }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    muatProduk();
+    let aktif = true;
+
+    fetchProducts()
+      .then((hasil) => {
+        if (aktif) {
+          setProduk(hasil.map(mapProductItem));
+          setError(null);
+        }
+      })
+      .catch((err) => {
+        if (aktif) {
+          setError(err.message || 'Gagal memuat katalog produk dari server.');
+        }
+      })
+      .finally(() => {
+        if (aktif) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      aktif = false;
+    };
   }, []);
 
   const daftarKategori = useMemo(() => {
@@ -135,32 +171,48 @@ export default function GuestStorePage({ onSwitchToLogin }) {
     return ['Semua', ...Array.from(unik)];
   }, [produk]);
 
-  const produkTersaring = useMemo(() => {
-    return produk.filter((item) => {
-      const cocokKategori =
-        selectedCategory === 'Semua' ||
-        item.kategori.toLowerCase() === selectedCategory.toLowerCase();
-      const q = searchQuery.trim().toLowerCase();
-      const cocokCari =
-        !q ||
-        item.nama.toLowerCase().includes(q) ||
-        item.kategori.toLowerCase().includes(q) ||
-        item.deskripsi.toLowerCase().includes(q);
-      return cocokKategori && cocokCari;
-    });
-  }, [produk, selectedCategory, searchQuery]);
+  const produkTersaring = useMemo(
+    () =>
+      filterProducts(produk, {
+        category: selectedCategory,
+        query: debouncedSearchQuery,
+      }),
+    [produk, selectedCategory, debouncedSearchQuery],
+  );
+
+  const visibleProducts = useMemo(
+    () => produkTersaring.slice(0, visibleCount),
+    [produkTersaring, visibleCount],
+  );
+
+  const hasMore = visibleCount < produkTersaring.length;
 
   const selectedProduct = useMemo(
     () => produk.find((item) => item.id === selectedProductId) || null,
     [produk, selectedProductId],
   );
 
-  const handleProdukTerbeli = (updatedRaw) => {
+  const handleProdukTerbeli = useCallback((updatedRaw) => {
     const updated = mapProductItem(updatedRaw);
     setProduk((prev) =>
       prev.map((item) => (item.id === updated.id ? updated : item)),
     );
-  };
+  }, []);
+
+  const handleLihatDetail = useCallback((id) => {
+    setSelectedProductId(id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleCategoryChange = useCallback((kat) => {
+    setSelectedCategory(kat);
+    setVisibleCount(PAGE_SIZE);
+  }, []);
+
+  const handleSearchChange = useCallback((e) => {
+    setSearchQuery(e.target.value);
+    setVisibleCount(PAGE_SIZE);
+  }, []);
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col">
@@ -211,11 +263,19 @@ export default function GuestStorePage({ onSwitchToLogin }) {
 
       <main className="flex-1">
         {selectedProduct ? (
-          <DetailProdukPage
-            produk={selectedProduct}
-            onKembali={() => setSelectedProductId(null)}
-            onProdukTerbeli={handleProdukTerbeli}
-          />
+          <Suspense
+            fallback={
+              <div className="max-w-5xl mx-auto px-4 py-12 text-center text-sm text-slate-500">
+                Memuat detail produk...
+              </div>
+            }
+          >
+            <DetailProdukPage
+              produk={selectedProduct}
+              onKembali={() => setSelectedProductId(null)}
+              onProdukTerbeli={handleProdukTerbeli}
+            />
+          </Suspense>
         ) : (
           <div className="max-w-5xl w-full mx-auto px-4 py-8">
             <div className="bg-gradient-to-r from-blue-600 to-indigo-700 rounded-2xl p-6 sm:p-8 text-white shadow-sm mb-8">
@@ -249,9 +309,10 @@ export default function GuestStorePage({ onSwitchToLogin }) {
                   </svg>
                   <input
                     type="text"
+                    aria-label="Cari nama produk atau deskripsi"
                     placeholder="Cari nama produk atau deskripsi..."
                     value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onChange={handleSearchChange}
                     className="w-full pl-10 pr-4 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   />
                 </div>
@@ -273,7 +334,7 @@ export default function GuestStorePage({ onSwitchToLogin }) {
                     <button
                       key={kat}
                       type="button"
-                      onClick={() => setSelectedCategory(kat)}
+                      onClick={() => handleCategoryChange(kat)}
                       className={`text-xs font-semibold px-3 py-1.5 rounded-full transition-colors capitalize cursor-pointer ${
                         selectedCategory === kat
                           ? 'bg-blue-600 text-white'
@@ -324,17 +385,35 @@ export default function GuestStorePage({ onSwitchToLogin }) {
             )}
 
             {!loading && !error && produkTersaring.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                {produkTersaring.map((item) => (
-                  <GuestProductCard
-                    key={item.id}
-                    produk={item}
-                    onLihatDetail={(id) => {
-                      setSelectedProductId(id);
-                      window.scrollTo({ top: 0, behavior: 'smooth' });
-                    }}
-                  />
-                ))}
+              <div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {visibleProducts.map((item) => (
+                    <GuestProductCard
+                      key={item.id}
+                      produk={item}
+                      onLihatDetail={handleLihatDetail}
+                    />
+                  ))}
+                </div>
+
+                {produkTersaring.length > PAGE_SIZE && (
+                  <div className="mt-6 flex flex-col sm:flex-row items-center justify-between gap-3 pt-4 border-t border-slate-200">
+                    <p className="text-xs sm:text-sm text-slate-500">
+                      Menampilkan <strong>{visibleProducts.length}</strong> dari{' '}
+                      <strong>{produkTersaring.length}</strong> produk
+                    </p>
+                    {hasMore && (
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
+                        className="px-4 py-2 text-sm font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors cursor-pointer"
+                      >
+                        Muat Lebih Banyak (
+                        {Math.min(PAGE_SIZE, produkTersaring.length - visibleCount)} lagi)
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>

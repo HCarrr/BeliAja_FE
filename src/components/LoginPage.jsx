@@ -37,7 +37,7 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 flex items-center justify-center p-4">
+    <main className="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-blue-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-6">
           <div className="w-14 h-14 mx-auto mb-3 rounded-2xl bg-blue-600 flex items-center justify-center text-white shadow-lg shadow-blue-600/30">
@@ -48,6 +48,7 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
               viewBox="0 0 24 24"
               stroke="currentColor"
               strokeWidth={2}
+              aria-hidden="true"
             >
               <path
                 strokeLinecap="round"
@@ -73,7 +74,7 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
               className={`py-2 text-sm font-semibold rounded-md transition-all cursor-pointer ${
                 mode === 'login'
                   ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
+                  : 'text-slate-700 hover:text-slate-900'
               }`}
             >
               Masuk
@@ -87,7 +88,7 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
               className={`py-2 text-sm font-semibold rounded-md transition-all cursor-pointer ${
                 mode === 'register'
                   ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-500 hover:text-slate-700'
+                  : 'text-slate-700 hover:text-slate-900'
               }`}
             >
               Daftar Akun
@@ -98,7 +99,7 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
             <h2 className="text-lg font-bold text-slate-800">
               {mode === 'login' ? 'Masuk ke Dashboard Toko' : 'Buat Akun Penjual Baru'}
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <p className="text-xs text-slate-600 mt-0.5">
               {mode === 'login'
                 ? 'Silakan login dengan akun Anda untuk mengelola katalog produk dan fitur AI.'
                 : 'Daftarkan akun untuk mulai mengelola produk dengan bantuan Groq AI.'}
@@ -117,13 +118,18 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">
+                <label
+                  htmlFor="login-name"
+                  className="block text-sm font-medium text-slate-700 mb-1"
+                >
                   Nama Lengkap
                 </label>
                 <input
+                  id="login-name"
                   type="text"
                   required
                   minLength={2}
+                  autoComplete="name"
                   placeholder="Contoh: Budi Santoso"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -134,12 +140,17 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
             )}
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="login-email"
+                className="block text-sm font-medium text-slate-700 mb-1"
+              >
                 Email
               </label>
               <input
+                id="login-email"
                 type="email"
                 required
+                autoComplete="email"
                 placeholder="admin@beliaja.id"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
@@ -149,13 +160,18 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 mb-1">
+              <label
+                htmlFor="login-password"
+                className="block text-sm font-medium text-slate-700 mb-1"
+              >
                 Password
               </label>
               <input
+                id="login-password"
                 type="password"
                 required
                 minLength={6}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                 placeholder="Minimal 6 karakter"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -185,15 +201,15 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
             </button>
           </form>
 
-          <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
             <div>
-              Akun demo: <code className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">admin@beliaja.id</code> /{' '}
-              <code className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">beliaja123</code>
+              Akun demo: <code className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">admin@beliaja.id</code> /{' '}
+              <code className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-800">beliaja123</code>
             </div>
             <button
               type="button"
               onClick={isiAkunDemo}
-              className="font-semibold text-blue-600 hover:text-blue-700 cursor-pointer"
+              className="font-semibold text-blue-700 hover:text-blue-800 cursor-pointer"
             >
               Isi Otomatis
             </button>
@@ -201,7 +217,7 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
 
           {onEnterGuest && (
             <div className="mt-5 pt-4 border-t border-slate-100">
-              <div className="text-center text-xs text-slate-400 mb-3">
+              <div className="text-center text-xs text-slate-600 mb-3">
                 Ingin langsung melihat &amp; membeli barang tanpa login?
               </div>
               <button
@@ -209,7 +225,7 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
                 onClick={onEnterGuest}
                 className="w-full py-2.5 px-4 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-sm transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                <svg className="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-4 h-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
                 <span>Masuk sebagai Guest (Pembeli)</span>
@@ -218,6 +234,6 @@ export default function LoginPage({ onAuthSuccess, onEnterGuest }) {
           )}
         </div>
       </div>
-    </div>
+    </main>
   );
 }
